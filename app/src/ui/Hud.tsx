@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
-import { FIRE_MAX_HOURS, fireHours, scroll } from '../store'
+import { FIRE_MAX_HOURS, fireHours, opening } from '../lib/timeline'
+import { scroll } from '../store'
 
 /**
  * Indicadores fijos: el reloj de la simulación (el scroll ES el tiempo) y la
@@ -8,6 +9,7 @@ import { FIRE_MAX_HOURS, fireHours, scroll } from '../store'
 export function Hud() {
   const clock = useRef<HTMLSpanElement>(null)
   const bar = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     let id = 0
@@ -17,6 +19,8 @@ export function Hud() {
       const mm = Math.floor((h - hh) * 60)
       if (clock.current) clock.current.textContent = `T+${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`
       if (bar.current) bar.current.style.transform = `scaleX(${scroll.smooth})`
+      // Sin datos no hay interfaz: el HUD aparece cuando la tableta enciende el mundo.
+      if (root.current) root.current.style.opacity = String(opening.hud)
       id = requestAnimationFrame(tick)
     }
     id = requestAnimationFrame(tick)
@@ -24,7 +28,7 @@ export function Hud() {
   }, [])
 
   return (
-    <div className="hud" aria-hidden="true">
+    <div ref={root} className="hud" style={{ opacity: 0 }} aria-hidden="true">
       <div className="hud__corner hud__corner--tl">
         <span className="hud__brand">CENTINELA</span>
         <span className="hud__meta">39.8206° N · 6.3648° O</span>

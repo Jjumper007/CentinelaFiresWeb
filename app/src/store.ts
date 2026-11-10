@@ -14,17 +14,6 @@ export const scroll = {
   override: -1,
 }
 
-/** Tramo del scroll durante el que el fuego avanza. */
-export const FIRE_START = 0.12
-export const FIRE_END = 0.88
-/** Horas simuladas al final del tramo. El motor real simula 24 h por defecto. */
-export const FIRE_MAX_HOURS = 14
-
-/** Hora de la simulación (h) para un progreso dado. Negativa = aún no hay fuego. */
-export function fireHours(p: number) {
-  return ((p - FIRE_START) / (FIRE_END - FIRE_START)) * FIRE_MAX_HOURS
-}
-
 /** Rampa 0 → 1 entre a y b, suavizada. */
 export function ramp(p: number, a: number, b: number) {
   const t = Math.min(1, Math.max(0, (p - a) / (b - a)))

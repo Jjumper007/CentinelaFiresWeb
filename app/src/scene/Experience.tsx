@@ -1,10 +1,14 @@
 import { useFrame } from '@react-three/fiber'
 import { useControls } from 'leva'
-import { FIRE_END, fireHours, ramp, scroll } from '../store'
+import { fireHours, opening } from '../lib/timeline'
+import { ramp, scroll } from '../store'
+import { ApertureSet } from './ApertureSet'
 import { Atmosphere } from './Atmosphere'
+import { BlindAir } from './BlindAir'
 import { CameraRig } from './CameraRig'
 import { Effects } from './Effects'
 import { Embers } from './Embers'
+import { Firefighter } from './Firefighter'
 import { Terrain } from './Terrain'
 import { Vegetation } from './Vegetation'
 import { fireUniforms } from './fireMaterial'
@@ -17,12 +21,12 @@ export function Experience() {
 
   useFrame((state) => {
     scroll.override = forzar ? progreso : -1
-    const p = scroll.smooth
     fireUniforms.uTime.value = state.clock.elapsedTime
-    fireUniforms.uFront.value = fireHours(p)
-    // Capítulo "Predecir": aparecen las isócronas y la previsión a 3 h.
-    fireUniforms.uIso.value = ramp(p, 0.46, 0.58)
-    fireUniforms.uForecast.value = ramp(p, 0.52, 0.62) * 3 * (1 - ramp(p, FIRE_END, 1))
+    fireUniforms.uFront.value = fireHours(scroll.smooth)
+    // La tableta los muestra desde que se enciende; antes nadie puede verlos.
+    const data = ramp(opening.s, 4.5, 4.8)
+    fireUniforms.uIso.value = data
+    fireUniforms.uForecast.value = data * 3
   })
 
   return (
@@ -30,8 +34,11 @@ export function Experience() {
       <CameraRig />
       <Atmosphere />
       <Terrain />
+      <ApertureSet />
       <Vegetation />
       <Embers />
+      <BlindAir />
+      <Firefighter />
       <Effects />
     </>
   )

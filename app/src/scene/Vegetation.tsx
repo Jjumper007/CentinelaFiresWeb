@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { TERRAIN_SIZE, fbm, heightAt } from '../lib/terrain'
 import { arrivalHours } from '../lib/fireFront'
+import { SET_HALF, inClearing, setDistance } from '../lib/shot'
 import { makeFireMaterial } from './fireMaterial'
 
 /** Pieza low poly con un color plano por vértice, lista para fusionar. */
@@ -79,7 +80,7 @@ function scatter(s: Species, seed: number) {
     const x = (rand() * 2 - 1) * half
     const z = (rand() * 2 - 1) * half
     const y = heightAt(x, z)
-    if (rand() > s.density(x, z, y)) continue
+    if (rand() > s.density(x, z, y) || inClearing(x, z) || setDistance(x, z) < SET_HALF + 1) continue
     points.push({ x, y, z, s: THREE.MathUtils.lerp(s.scale[0], s.scale[1], rand()), r: rand() * Math.PI * 2 })
   }
   return points

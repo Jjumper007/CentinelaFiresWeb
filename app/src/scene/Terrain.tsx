@@ -1,14 +1,9 @@
 import { useMemo } from 'react'
 import * as THREE from 'three'
-import { TERRAIN_MESH_SIZE, TERRAIN_SEGMENTS, TERRAIN_SIZE, fbm, heightAt } from '../lib/terrain'
+import { TERRAIN_MESH_SIZE, TERRAIN_SEGMENTS, TERRAIN_SIZE, heightAt, terrainColor } from '../lib/terrain'
 import { arrivalHours } from '../lib/fireFront'
+import { FF_POS, setDistance, setDrape } from '../lib/shot'
 import { makeFireMaterial } from './fireMaterial'
-
-// Paleta de verano ibérico: pasto agostado, olivo, monte bajo, roca.
-const DRY_GRASS = new THREE.Color('#c9a25e')
-const STUBBLE = new THREE.Color('#b08a4a')
-const SCRUB = new THREE.Color('#6f6a3a')
-const ROCK = new THREE.Color('#7b7266')
 
 export function Terrain() {
   const geometry = useMemo(() => {
@@ -23,13 +18,13 @@ export function Terrain() {
       const x = pos.getX(i)
       const z = pos.getZ(i)
       const y = heightAt(x, z)
-      pos.setY(i, y)
+      // Bajo el escenario de Blender el terreno se hunde para no atravesarlo;
+      // el borde del set (0,5 m bajo la ladera) hace de junta.
+      const under = 1 - THREE.MathUtils.smoothstep(setDistance(x, z), 12.5, 14.8)
+      pos.setY(i, THREE.MathUtils.lerp(y, Math.min(y, FF_POS.y + setDrape(x, z) - 0.9), under))
 
       // Mosaico agrícola + monte según ruido y altura.
-      const patch = fbm(x * 0.05, z * 0.05, 2, 9)
-      c.copy(patch > 0.1 ? STUBBLE : DRY_GRASS)
-      c.lerp(SCRUB, THREE.MathUtils.smoothstep(y, 6, 16))
-      c.lerp(ROCK, THREE.MathUtils.smoothstep(y, 22, 34))
+      terrainColor(x, z, y, c)
       c.offsetHSL(0, 0, (Math.random() - 0.5) * 0.04)
       c.toArray(colors, i * 3)
 

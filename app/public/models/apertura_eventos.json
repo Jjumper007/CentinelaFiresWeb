@@ -1,0 +1,72 @@
+{
+  "fps": 30,
+  "yfov_grados": 51.999,
+  "lente_mm": 20.76,
+  "sensor_mm": 36.0,
+  "aspecto": "16:9",
+  "animaciones": {
+    "ciegas": {
+      "inicio": 0,
+      "fin": 240,
+      "eventos": {
+        "busca": 0,
+        "quieto": 90,
+        "giro": 104,
+        "llama_aparece": 150,
+        "sobresalto": 158,
+        "protege_cara": 168,
+        "fundido_negro": 205
+      }
+    },
+    "tablet": {
+      "inicio": 0,
+      "fin": 300,
+      "eventos": {
+        "busca": 0,
+        "coge_tablet": 74,
+        "sale_de_funda": 92,
+        "en_manos": 132,
+        "pantalla_on": 150,
+        "mira_horizonte": 186,
+        "relevo_camara": 300
+      }
+    }
+  },
+  "relevo_camara": {
+    "posicion": [
+      -1.5,
+      2.4,
+      -3.0
+    ],
+    "mira_a": [
+      0.0,
+      -4.0,
+      40.0
+    ],
+    "cuaternion_xyzw": [
+      -0.001286,
+      -0.997124,
+      -0.073754,
+      0.017386
+    ],
+    "ejes": "three.js (Y arriba), metros, bombero en el origen mirando a +Z"
+  },
+  "sobre_hombro_f160": {
+    "posicion": [
+      -0.5103,
+      1.7273,
+      0.1437
+    ],
+    "mira_hacia": [
+      0.5396,
+      -0.6728,
+      0.5062
+    ]
+  },
+  "notas": [
+    "El ruido de cámara en mano ya va horneado en las animaciones y se apaga en el fotograma 300 de «tablet».",
+    "Flame_Hero es una malla con skin (armadura Flame_Rig). El objeto Flame_Rig tiene escala 1; el tamaño va en el hueso flame_root, a 0,0001 mientras no hay llama (en «tablet», todo el rato).",
+    "Tablet sigue al hueso prop_tablet (hijo de chest). Tablet_Screen: UV 0-1, U a la derecha y V arriba para quien la sostiene.",
+    "Headlamp y Headlamp_Target cuelgan del hueso head: el foco va de uno al otro."
+  ]
+}
