@@ -1,3 +1,23 @@
 # Archivos fuente de Blender (.blend, previews, scripts). Solo para organización:
 # la web usa lo exportado a app/public/models/.
 /rawBlender/
+
+# Variables de entorno
+.env
+.env.*
+!.env.example
+
+# Archivos de dirección e instrucciones para agentes
+/direccion.md
+/encargo_blender.md
+AGENTS.md
+CLAUDE.md
+GEMINI.md
+.claude/
+.codex/
+.cursor/
+.cursorrules
+.gemini/
+.windsurf/
+.windsurfrules
+.github/copilot-instructions.md
