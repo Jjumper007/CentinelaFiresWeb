@@ -3,6 +3,8 @@ import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import { FF_POS } from '../lib/shot'
 import { opening } from '../lib/timeline'
+import { gust } from './gust'
+import { blindVolume } from './volume/state'
 
 /** Capa solo de la cámara principal: el mapa de la tableta no ve el humo. */
 export const AIR_LAYER = 1
@@ -13,7 +15,8 @@ const ASH_BOX = 22
 
 /**
  * El aire del Acto I: ceniza en suspensión y humo a pocos metros. Desaparece
- * cuando la tableta enciende el mundo.
+ * cuando la tableta enciende el mundo. En ordenador el humo es un volumen
+ * (scene/volume) y aquí solo queda la ceniza.
  */
 export function BlindAir() {
   const ashRef = useRef<THREE.Points>(null)
@@ -23,6 +26,8 @@ export function BlindAir() {
       uTime: { value: 0 },
       uAmount: { value: 1 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio, 2) },
+      // Lo que la racha de la llamarada ha arrastrado la ceniza (m, en x y z).
+      uDrift: { value: new THREE.Vector2() },
     }),
     [],
   )
@@ -49,13 +54,14 @@ export function BlindAir() {
         vertexShader: /* glsl */ `
           uniform float uTime;
           uniform float uPixelRatio;
+          uniform vec2 uDrift;
           attribute float aSeed;
           varying float vSeed;
           void main() {
             vec3 p = position;
             p.y = mod(p.y - uTime * (0.12 + aSeed * 0.2), 9.0) - 1.5;
-            p.x = mod(p.x + uTime * 0.25 + sin(uTime * 0.6 + aSeed * 30.0) * 0.5, ${ASH_BOX.toFixed(1)}) - ${(ASH_BOX / 2).toFixed(1)};
-            p.z = mod(p.z + uTime * 0.12, ${ASH_BOX.toFixed(1)}) - ${(ASH_BOX / 2).toFixed(1)};
+            p.x = mod(p.x + uTime * 0.25 + sin(uTime * 0.6 + aSeed * 30.0) * 0.5 + uDrift.x * (0.7 + 0.6 * aSeed), ${ASH_BOX.toFixed(1)}) - ${(ASH_BOX / 2).toFixed(1)};
+            p.z = mod(p.z + uTime * 0.12 + uDrift.y * (0.7 + 0.6 * aSeed), ${ASH_BOX.toFixed(1)}) - ${(ASH_BOX / 2).toFixed(1)};
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
             gl_Position = projectionMatrix * mv;
             gl_PointSize = min(14.0, (0.7 + aSeed * 1.3) * uPixelRatio * (9.0 / max(0.4, -mv.z)));
@@ -148,13 +154,15 @@ export function BlindAir() {
     smokeRef.current?.layers.set(AIR_LAYER)
   }, [])
 
-  useFrame((state) => {
+  useFrame((state, delta) => {
     uniforms.uTime.value = state.clock.elapsedTime
+    // Con la llamarada, la ceniza deja de caer mansa y cruza el plano con el viento.
+    uniforms.uDrift.value.addScaledVector(gust.dir, gust.speed * gust.amount * 0.85 * Math.min(delta, 1 / 30))
     // El humo se abre antes de que la onda de color llegue al horizonte.
     const amount = Math.pow(opening.blind, 1.5)
     uniforms.uAmount.value = amount
     if (ashRef.current) ashRef.current.visible = amount > 0.001
-    if (smokeRef.current) smokeRef.current.visible = amount > 0.001
+    if (smokeRef.current) smokeRef.current.visible = amount > 0.001 && !blindVolume.on
   })
 
   return (

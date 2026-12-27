@@ -6,6 +6,7 @@ import { ffPoint } from '../lib/shot'
 import { CHAPTER_COUNT, RELAY_S, apertura, opening, screenLevelWeight, updateOpening } from '../lib/timeline'
 import { ramp, scroll } from '../store'
 import { AIR_LAYER } from './BlindAir'
+import { updateGust } from './gust'
 
 type Vec = [number, number, number]
 
@@ -87,10 +88,12 @@ export function CameraRig() {
   }, [camera])
 
   // El reloj va primero: todo lo demás lee `opening` en este mismo fotograma.
-  useFrame((_, delta) => {
+  useFrame((state, delta) => {
     const goal = scroll.override >= 0 ? scroll.override : scroll.progress
-    scroll.smooth = THREE.MathUtils.damp(scroll.smooth, goal, 3, Math.min(delta, 0.1))
+    // Hasta el primer gesto no hay nada que amortiguar: la escena arranca donde está la página.
+    scroll.smooth = scroll.settled ? THREE.MathUtils.damp(scroll.smooth, goal, 3, Math.min(delta, 0.1)) : goal
     updateOpening(scroll.smooth)
+    updateGust(state.clock.elapsedTime, delta)
   }, -3)
 
   useFrame((state, delta) => {
@@ -122,7 +125,7 @@ export function CameraRig() {
     v.y += state.pointer.y * 2 * k
     if (s > RELAY_S + 0.4) v.y = Math.max(v.y, heightAt(v.x, v.z) + 1.2)
 
-    const follow = 1 - Math.exp(-6 * delta)
+    const follow = scroll.settled ? 1 - Math.exp(-6 * delta) : 1
     camera.position.lerp(v, follow)
     target.lerp(look, follow)
     camera.lookAt(target)

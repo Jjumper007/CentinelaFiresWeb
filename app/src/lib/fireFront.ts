@@ -16,7 +16,7 @@ export const IGNITION = { x: -78, z: 52 }
 
 /** Dirección hacia la que sopla el viento (hacia donde va el fuego). */
 const WIND_ANGLE = -0.55 // rad, en el plano xz
-const WIND = { x: Math.cos(WIND_ANGLE), z: Math.sin(WIND_ANGLE) }
+export const WIND = { x: Math.cos(WIND_ANGLE), z: Math.sin(WIND_ANGLE) }
 
 /** Relación largo/ancho (el motor usa la de Anderson con viento en m/s, ×2 desde la v28). */
 const LB = 2.6

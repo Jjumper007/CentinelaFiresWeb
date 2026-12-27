@@ -12,6 +12,12 @@ export const scroll = {
   smooth: 0,
   /** Si es >= 0, fuerza el progreso (panel de depuración). */
   override: -1,
+  /**
+   * Falso hasta que el usuario toca algo. Al recargar, el navegador devuelve la
+   * página a donde estaba: mientras tanto la escena salta a ese punto en vez de
+   * recorrer toda la historia desde el principio.
+   */
+  settled: false,
 }
 
 /** Rampa 0 → 1 entre a y b, suavizada. */

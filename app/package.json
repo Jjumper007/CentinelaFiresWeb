@@ -8,7 +8,10 @@
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "preview": "vite preview",
-    "tunnel": "npm run build && concurrently -k -n web,tunel \"vite preview --port 4173 --strictPort\" \"lt --port 4173\""
+    "tunnel": "npm run build && concurrently -k -n web,tunel \"vite preview --port 4173 --strictPort\" \"lt --port 4173\"",
+    "assets": "node scripts/assets.mjs",
+    "world": "node scripts/export-world.mjs",
+    "assets:fetch": "node scripts/polyhaven.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
@@ -31,6 +34,7 @@
     "concurrently": "^10.0.7",
     "localtunnel": "^2.0.2",
     "oxlint": "^1.90.0",
+    "sharp": "^0.35.5",
     "typescript": "~7.0.2",
     "vite": "^8.3.6"
   }

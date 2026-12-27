@@ -22,7 +22,12 @@ const TABLET_START_S = 3.2
 export const RELAY_S = 6.4
 const TABLET_FRAMES = 300
 
-const FADE_OUT = [2.6, 2.85] as const // La llamarada ya llena el plano
+/**
+ * Fotogramas de `ciegas` entre los que crece la llamarada. Acaba bastante antes
+ * del fundido: hay que ver un rato al bombero envuelto en llamas.
+ */
+export const BURST_FRAMES = [150, 200] as const
+const FADE_OUT = [2.7, 2.95] as const // La llamarada lleva ya un rato llenando el plano
 const FADE_IN = [3.35, 3.7] as const
 /** Fotograma 150 de `tablet`: se enciende la pantalla. */
 const SCREEN_ON_S = TABLET_START_S + (150 / TABLET_FRAMES) * (RELAY_S - TABLET_START_S)
@@ -89,4 +94,6 @@ export function screenLevelWeight() {
 export const apertura = {
   camera: null as THREE.Object3D | null,
   screen: null as THREE.Object3D | null,
+  /** Dónde nace la llamarada del Acto I. */
+  flame: null as THREE.Object3D | null,
 }

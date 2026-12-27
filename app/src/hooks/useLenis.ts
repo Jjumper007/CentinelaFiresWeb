@@ -14,6 +14,15 @@ export function useLenis() {
       scroll.progress = l.progress
     }
     lenis.on('scroll', onScroll)
+    // Al recargar, el navegador ya ha podido devolver la página a su sitio.
+    scroll.progress = lenis.progress || 0
+
+    const events = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const
+    const settle = () => {
+      scroll.settled = true
+      for (const e of events) window.removeEventListener(e, settle)
+    }
+    for (const e of events) window.addEventListener(e, settle, { passive: true })
 
     let id = 0
     const raf = (time: number) => {
@@ -24,6 +33,7 @@ export function useLenis() {
 
     return () => {
       cancelAnimationFrame(id)
+      for (const e of events) window.removeEventListener(e, settle)
       lenis.destroy()
     }
   }, [])

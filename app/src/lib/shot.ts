@@ -1,5 +1,5 @@
 import * as THREE from 'three'
-import { heightAt } from './terrain'
+import { PAD, heightAt } from './terrain'
 
 /**
  * Dónde está el bombero del plano final y hacia dónde mira.
@@ -10,9 +10,7 @@ import { heightAt } from './terrain'
  * despejada. Elegido con un barrido del terreno: distancia al frente a las
  * 16 h y línea de visión.
  */
-const X = -20
-const Z = -79
-export const FF_POS = new THREE.Vector3(X, heightAt(X, Z), Z)
+export const FF_POS = new THREE.Vector3(PAD.x, heightAt(PAD.x, PAD.z), PAD.z)
 
 /** Mira hacia el centro del incendio a las 16 h. */
 const FIRE_CENTER = new THREE.Vector3(33, 0, -16)
@@ -47,23 +45,3 @@ export function inClearing(x: number, z: number) {
   return false
 }
 
-/** Semilado del escenario de Blender (apertura_set.glb), centrado en el bombero. */
-export const SET_HALF = 15
-
-/** Distancia «cuadrada» al bombero en su propio marco: el set es un cuadrado girado con él. */
-export function setDistance(x: number, z: number) {
-  const dx = x - FF_POS.x
-  const dz = z - FF_POS.z
-  const f = dx * FF_FORWARD.x + dz * FF_FORWARD.z
-  const r = dx * FF_RIGHT.x + dz * FF_RIGHT.z
-  return Math.max(Math.abs(f), Math.abs(r))
-}
-
-/**
- * Altura del suelo del set respecto a sus pies: sigue la ladera real, salvo la
- * zona que pisa (Blender la animó sobre suelo plano).
- */
-export function setDrape(x: number, z: number) {
-  const pad = THREE.MathUtils.smoothstep(Math.hypot(x - FF_POS.x, z - FF_POS.z), 3, 6)
-  return (heightAt(x, z) - FF_POS.y) * pad
-}

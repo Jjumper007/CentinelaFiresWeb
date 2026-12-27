@@ -210,6 +210,34 @@ La API ya devuelve una ficha redactada en español para el mando (doc. 15, §3.5
 
 ## 11. Siguientes pasos en el prototipo
 
+**Hecho (11/11/2026): el aire del Acto I, en volumen.** El humo eran manchas planas, el haz del frontal un cono pintado y la llamarada, carteles. Ahora es un volumen que se calcula por marcha de rayos (`scene/volume/`), con el método del ejemplo `webgpu_volume_fire` de three.js portado a WebGL2: la web no cambia de motor.
+- **Humo y haz del frontal.** El humo en suspensión es ruido 3D que deriva. Donde lo cruza la luz del casco se ve el haz, con su forma real y tapado por lo que tenga delante.
+- **Llamarada simulada** (`scene/volume/fluid.ts`). Una caja de 12 × 12 × 8 m por delante del bombero donde se simula aire, calor y humo en la tarjeta gráfica (rejilla de 96 × 64 × 96 celdas). No es pasto que arde hacia arriba: una racha de viento trae de frente una cortina de fuego rojo que nace a unos 6 m, avanza y le envuelve. Llega pronto (fotograma 200 de `ciegas`) y el fundido a negro empieza más tarde (2,7), para que se le vea un rato dentro de las llamas. Pegado a la cámara el fuego se desvanece; si no, solo se vería un color liso. La simulación solo avanza: si se sube con el scroll, el fuego se apaga solo en un par de segundos.
+- **La racha se nota en todo** (`scene/gust.ts`). El estado del viento es común y lo leen el fuego, las pavesas, la hierba, la ceniza y la luz. Las pavesas (`scene/GustSparks.tsx`) son trazos que el viento arranca del fuego y lleva hasta pasar la cámara; se dibujan después del volumen para que las llamas no las tapen. La hierba se tumba a oleadas hacia donde sopla, la ceniza cruza el plano y la luz de las llamas avanza con la cortina y le da al bombero de frente y desde arriba. La animación de Blender encaja: se sobresalta en el fotograma 158, se cubre la cara en el 168 y el fuego le alcanza hacia el 185.
+- **Dónde se dibuja.** Es un pase del postproceso, entre la escena y el bloom, a media resolución y ampliado respetando la profundidad (`scene/volume/VolumePass.ts`).
+- **A ciegas no se ven los fuegos lejanos.** Las llamas y pavesas del frente aparecen con la onda de color de la tableta (`uReveal`).
+- **Solo en ordenador.** En el nivel bajo siguen los carteles. Si un equipo no llega a unos 28 fotogramas por segundo con el volumen, baja su resolución y, si no basta, vuelve a los carteles.
+
+**Hecho (10/11/2026): alfombra de pasto seco.** El suelo era una superficie lisa con matas sueltas: a la altura de los ojos no hay textura que dé el pego. El objetivo de estilo se matiza: no fotorrealismo total, sino «realista pintado» (la referencia para el suelo es *Ghost of Tsushima*).
+- **Briznas en la GPU** (`scene/Grass.tsx`). No hay lista de posiciones: cada brizna se coloca en el shader a partir de su número, sobre una cuadrícula que sigue a la cámara. Tres anillos: cerca, briznas finas y curvas; lejos, menos y más anchas. En ordenador son unas 347.000 briznas; en el nivel bajo, unas 87.000.
+- **Solo en la loma del bombero** (`scene/groundCover.ts`). Es el único suelo que la cámara ve de cerca, así que toda la densidad va ahí: hierba cerrada en 38 m alrededor de él, sin calvas, y un borde irregular hasta los 56 m. Fuera, el pasto está pintado en la textura del suelo.
+- **Matas, viento y fuego.** Las briznas se agrupan en matas con su altura, tono y caída. Las mueven rachas que cruzan el campo en la dirección del viento. Al llegar el frente prenden, se consumen y dejan un rastrojo negro.
+- **Pisan el suelo de verdad.** La altura y la hora de llegada del fuego por vértice están en `lib/ground.ts`; la malla del terreno y la hierba leen los mismos datos. Las briznas toman también la sombra horneada de los árboles.
+- **Los planos aéreos, como en Primland.** Primland no dibuja la vegetación baja: la lleva pintada en una sola textura cenital y encima pone árboles 3D y nubes. Aquí igual: Blender siembra el valle de matas de pasto, matorral bajo y piedras (más un camino y un arroyo seco) y lo fotografía desde arriba con luz de cielo. Son dos fotos: todo el valle (640 m) y el centro con más detalle (320 m, 8 cm por píxel). Los árboles, las jaras y las rocas siguen siendo piezas 3D.
+- **Scroll al recargar.** El navegador devuelve la página a donde estaba; la escena arranca ya en ese punto en vez de recorrer la historia desde el principio (`scroll.settled` en `store.ts`).
+- **Coste.** Unos 0,5 ms por fotograma en una RTX 5070. Sin medir en gráfica integrada ni en tableta real.
+
+**Hecho (10/11/2026): paso al estilo fotorrealista.** El low poly se leía como videojuego; la referencia pasa a ser Primland (terreno sencillo con el color y la luz horneados en Blender). El guion, la cámara y el scroll no cambian. El estado anterior está guardado en la rama `apertura-low-poly`.
+- **Una sola fuente.** El relieve (`lib/terrain.ts`) y la posición de cada planta (`lib/forest.ts`) se definen en la web y se exportan a Blender (`npm run world`). Blender hornea con ellos el suelo, así las sombras coinciden con los árboles.
+- **Suelo.** Un mapa de color sin luz y otro con las sombras de los árboles y la oclusión del cielo. El sol y el cielo los pone three en tiempo real, y por eso el paso del día a la noche sigue funcionando. De cerca se suma un escaneo de detalle.
+- **Vegetación.** Encina, pino, jara, retama, pasto y roca, con hojas renderizadas en Blender y dos niveles de detalle. Se mueven con el viento, se soflaman al llegar el frente y pierden la hoja al quemarse.
+- **Fuego y humo.** Secuencias de imágenes renderizadas en Blender: llamas a lo largo del frente, columna de humo que se va con el viento y la llamarada del Acto I. Las isócronas son ahora líneas finas de mapa.
+- **Luz.** Alto rango dinámico con curva AgX, bruma con altura (perspectiva aérea), cielo en degradado con el sol velado y antialiasing.
+- **Bombero.** Mismo esqueleto y mismas animaciones, con malla redondeada y materiales físicos. De cerca sigue sin ser una persona fotorrealista: es el siguiente salto, y pide un modelo hecho por un artista.
+- **Rendimiento.** Dos niveles según el dispositivo (`lib/quality.ts`, se fuerza con `?q=low`). En ordenador, unos 585.000 triángulos y 144 fps; en el nivel bajo, unos 310.000. Falta medirlo en una tableta real.
+
+Pendiente de esta línea: texturas KTX2 (hace falta instalar KTX-Software; hoy van en WebP), el mismo tratamiento para la interfaz de la tableta y sonido.
+
 **Hecho (08/11/2026): la apertura en la web (Actos I y II).** El guion del scroll está en `lib/timeline.ts`, medido en pantallas: 14 capítulos de 100vh exactos.
 - `apertura.glb` se recorre fotograma a fotograma con el scroll, y su cámara lleva el plano hasta la pose de relevo (s = 6,4), donde sigue la cámara de la web.
 - Ceniza, onda de color desde la pantalla y fundido a negro están en un solo postproceso (`scene/Effects.tsx`).

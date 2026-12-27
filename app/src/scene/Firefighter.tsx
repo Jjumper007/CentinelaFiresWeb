@@ -1,13 +1,17 @@
-import { useFBO, useGLTF } from '@react-three/drei'
+import { useFBO, useGLTF, useTexture } from '@react-three/drei'
 import { useFrame, useThree } from '@react-three/fiber'
 import { useLayoutEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
+import { textures } from '../lib/quality'
 import { FF_FORWARD, FF_POS, FF_YAW } from '../lib/shot'
-import { apertura, opening } from '../lib/timeline'
+import { BURST_FRAMES, apertura, opening } from '../lib/timeline'
 import { ramp } from '../store'
 import { atmosphereLights } from './Atmosphere'
+import { air } from './air'
 import { AIR_LAYER } from './BlindAir'
 import { fireUniforms } from './fireMaterial'
+import { gust } from './gust'
+import { blindVolume } from './volume/state'
 
 const MODEL = `${import.meta.env.BASE_URL}models/apertura.glb`
 const FPS = 30
@@ -18,6 +22,18 @@ const MAP_BACKGROUND = new THREE.Color('#0b0d10')
 /** Fuera de este tramo no se ve la pantalla de cerca: no se renderiza el mapa. */
 const MAP_FROM_S = 4.6
 const MAP_TO_S = 7.2
+
+/** Acabado físico de cada material del GLB (por su nombre en Blender). `fabric`: fuerza de la trama de tela. */
+const LOOK: Record<string, { roughness: number; metalness?: number; color?: string; env?: number; fabric?: number }> = {
+  M_Chaqueton: { roughness: 0.88, fabric: 0.7 },
+  M_Pantalon: { roughness: 0.9, fabric: 0.7 },
+  M_Equipo: { roughness: 0.68, color: '#1d1c1a', fabric: 0.35 },
+  M_Casco: { roughness: 0.3, color: '#e6dfcd', env: 1 },
+  M_Piel: { roughness: 0.6 },
+  M_Reflectante: { roughness: 0.34, metalness: 0.55, color: '#d6d6ca', env: 1 },
+  M_Lente: { roughness: 0.08, metalness: 0.2, color: '#20252a', env: 1.4 },
+  M_Tablet: { roughness: 0.45, color: '#151515' },
+}
 
 function makeFlameMaterial() {
   const mat = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide, fog: false, toneMapped: false })
@@ -38,7 +54,10 @@ function makeFlameMaterial() {
   return mat
 }
 
-/** Cono del frontal: un haz tenue en el humo. Vértice en el origen, abre hacia +z. */
+/**
+ * Cono del frontal: un haz tenue en el humo. Vértice en el origen, abre hacia +z.
+ * Solo en el nivel bajo: en ordenador el haz sale del humo volumétrico (scene/volume).
+ */
 function makeBeam() {
   const length = 9
   const g = new THREE.ConeGeometry(2.9, length, 20, 1, true)
@@ -105,8 +124,14 @@ export function Firefighter() {
   const gl = useThree((s) => s.gl)
   const flameLight = useRef<THREE.PointLight>(null)
   const fbo = useFBO(1024, 683, { samples: 4 })
+  const fabric = useTexture(textures.file('fabric_normal_hi.webp'))
 
   const parts = useMemo(() => {
+    // Trama de tela: las UV del bombero dan una vuelta cada 25 cm; la tela, cada 4.
+    fabric.wrapS = fabric.wrapT = THREE.RepeatWrapping
+    fabric.repeat.set(6, 6)
+    fabric.needsUpdate = true
+
     const mixer = new THREE.AnimationMixer(scene)
     const actions = new Map(
       animations.map((clip) => {
@@ -139,7 +164,19 @@ export function Firefighter() {
       } else {
         mesh.castShadow = true
         mesh.receiveShadow = true
-        material.flatShading = true
+        material.flatShading = false
+        material.envMapIntensity = 0.6
+        const look = LOOK[material.name]
+        if (look) {
+          material.roughness = look.roughness
+          material.metalness = look.metalness ?? 0
+          if (look.color) material.color.set(look.color)
+          if (look.env) material.envMapIntensity = look.env
+          if (look.fabric) {
+            material.normalMap = fabric
+            material.normalScale.setScalar(look.fabric)
+          }
+        }
         material.needsUpdate = true
       }
     })
@@ -169,7 +206,7 @@ export function Firefighter() {
       headlampTarget,
       flameRig: scene.getObjectByName('Flame_Rig')!,
     }
-  }, [scene, animations, fbo])
+  }, [scene, animations, fbo, fabric])
 
   const mapCam = useMemo(() => {
     const w = 130
@@ -187,9 +224,11 @@ export function Firefighter() {
   useLayoutEffect(() => {
     apertura.camera = scene.getObjectByName('Cam_Apertura') ?? null
     apertura.screen = parts.screen
+    apertura.flame = parts.flameRig
     return () => {
       apertura.camera = null
       apertura.screen = null
+      apertura.flame = null
     }
   }, [scene, parts])
 
@@ -203,6 +242,7 @@ export function Firefighter() {
     parts.mixer.update(0)
   }, -2)
 
+  const mapTick = useRef(0)
   const headWorld = useMemo(() => new THREE.Vector3(), [])
   const targetWorld = useMemo(() => new THREE.Vector3(), [])
 
@@ -212,12 +252,17 @@ export function Firefighter() {
     const flicker = 0.85 + 0.15 * Math.sin(t * 11) * Math.sin(t * 4.3)
 
     // Llamarada: solo existe en su tramo de `ciegas`.
-    const flameOn = clip === 'ciegas' && frame >= 150
-    for (const m of parts.flames) m.visible = flameOn
+    const flameOn = clip === 'ciegas' && frame >= BURST_FRAMES[0]
+    // La llama modelada en Blender solo marca el sitio y el ritmo: las llamas
+    // que se ven son las de scene/Fire.tsx.
+    for (const m of parts.flames) m.visible = false
     if (flameLight.current) {
-      // Alta, para que ilumine el entorno sin quemar el suelo bajo la llama.
-      flameLight.current.position.copy(parts.flameRig.position).setY(3.4)
-      flameLight.current.intensity = flameOn ? 34 * ramp(frame, 150, 200) * flicker : 0
+      // La luz viaja con la cortina de fuego y le da de frente y desde algo más
+      // arriba: así, visto desde atrás, le marca el casco y los hombros. No se le
+      // acerca del todo: a un palmo, una luz puntual lo quemaría a blanco.
+      const reach = Math.max(gust.ahead, 1.2)
+      flameLight.current.position.set(FF_POS.x - gust.dir.x * reach, FF_POS.y + 2.7, FF_POS.z - gust.dir.y * reach)
+      flameLight.current.intensity = flameOn ? (10 + 22 * gust.amount) * ramp(frame, BURST_FRAMES[0], BURST_FRAMES[0] + 10) * flicker : 0
     }
 
     // Frontal: la única luz de quien trabaja a ciegas.
@@ -226,26 +271,45 @@ export function Firefighter() {
     // Al agachar la cabeza el suelo queda a dos metros: el haz se atenúa para no quemarlo.
     const lookingDown = (headWorld.y - targetWorld.y) / headWorld.distanceTo(targetWorld)
     parts.spot.intensity = 45 * blind * blind * (1 - 0.88 * ramp(lookingDown, 0.25, 0.7))
-    parts.beam.visible = blind > 0.01
+    // El humo volumétrico dibuja el haz con estos datos (sin la atenuación de
+    // mirar al suelo: en el aire no hay nada que quemar).
+    const { lamp } = blindVolume
+    lamp.position.copy(headWorld)
+    lamp.direction.subVectors(targetWorld, headWorld).normalize()
+    lamp.color.copy(parts.spot.color)
+    lamp.intensity = 45 * blind * blind
+    lamp.angle = parts.spot.angle
+    lamp.penumbra = parts.spot.penumbra
+    lamp.distance = parts.spot.distance
+    lamp.decay = parts.spot.decay
+    parts.beam.visible = blind > 0.01 && !blindVolume.on
     ;(parts.beam.material as THREE.ShaderMaterial).uniforms.uAmount.value = blind
     parts.beam.position.copy(headWorld)
     parts.beam.lookAt(targetWorld)
 
     parts.screenMaterial.color.setScalar(0.85 * screen)
     if (s < MAP_FROM_S || s > MAP_TO_S || !parts.screen) return
+    // El mapa cambia despacio: basta con redibujarlo uno de cada tres fotogramas.
+    if (mapTick.current++ % 3 !== 0) return
 
     // El mapa se ve con la luz del día aunque la escena siga a oscuras.
     const { sun, hemi } = atmosphereLights
     const sunI = sun?.intensity ?? 0
     const hemiI = hemi?.intensity ?? 0
     const spotI = parts.spot.intensity
-    const fog = three.fog
+    const fog = three.fog as THREE.Fog | null
+    const fogRange = fog ? [fog.near, fog.far] : null
+    const haze = air.uHaze.value.x
+    const env = three.environmentIntensity
     const background = three.background
     const shadows = gl.shadowMap.autoUpdate
-    if (sun) sun.intensity = 2
-    if (hemi) hemi.intensity = 0.9
+    if (sun) sun.intensity = 2.6
+    if (hemi) hemi.intensity = 0.8
     parts.spot.intensity = 0
-    three.fog = null
+    // La niebla se aleja en vez de quitarse: quitarla obligaría a recompilar todos los shaders.
+    if (fog) fog.near = fog.far = 1e6
+    air.uHaze.value.x = 0
+    three.environmentIntensity = 0.3
     three.background = MAP_BACKGROUND
     gl.shadowMap.autoUpdate = false
     parts.screen.visible = false // evita leer la textura mientras se escribe
@@ -258,7 +322,9 @@ export function Firefighter() {
     parts.screen.visible = true
     gl.shadowMap.autoUpdate = shadows
     three.background = background
-    three.fog = fog
+    three.environmentIntensity = env
+    air.uHaze.value.x = haze
+    if (fog && fogRange) [fog.near, fog.far] = fogRange
     parts.spot.intensity = spotI
     if (sun) sun.intensity = sunI
     if (hemi) hemi.intensity = hemiI
@@ -269,8 +335,9 @@ export function Firefighter() {
       <group position={FF_POS} rotation={[0, FF_YAW, 0]}>
         <primitive object={scene} />
         <YouAreHere />
-        <pointLight ref={flameLight} color="#ff7a2a" intensity={0} distance={18} decay={2} />
       </group>
+      {/* La luz de las llamas va en coordenadas del mundo: sigue a la cortina de fuego (scene/gust.ts). */}
+      <pointLight ref={flameLight} color="#ff4a18" intensity={0} distance={18} decay={2} />
       <primitive object={parts.beam} />
     </>
   )

@@ -46,6 +46,7 @@ export function Embers() {
           uniform float uFront;
           uniform float uTime;
           uniform float uBurn;
+          uniform float uReveal;
           uniform vec2 uWind;
           uniform float uPixelRatio;
           attribute float aArrival;
@@ -62,7 +63,7 @@ export function Embers() {
             vec4 mv = modelViewMatrix * vec4(p, 1.0);
             gl_Position = projectionMatrix * mv;
             gl_PointSize = (1.5 + aSeed * 2.5) * uPixelRatio * (90.0 / -mv.z);
-            vAlpha = alive * (1.0 - life) * smoothstep(0.0, 0.08, life);
+            vAlpha = alive * (1.0 - life) * smoothstep(0.0, 0.08, life) * uReveal;
           }
         `,
         fragmentShader: /* glsl */ `
